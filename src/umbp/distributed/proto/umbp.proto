@@ -340,6 +340,9 @@ service UMBPMaster {
   rpc BatchRoutePut   (BatchRoutePutRequest)    returns (BatchRoutePutResponse);
   rpc BatchRouteGet   (BatchRouteGetRequest)    returns (BatchRouteGetResponse);
   rpc BatchLookup     (BatchLookupRequest)      returns (BatchLookupResponse);
+  // Read-only placement inspection for control planes. Unlike BatchRouteGet,
+  // this neither records access nor grants leases.
+  rpc BatchInspect    (BatchLookupRequest)      returns (BatchRouteGetResponse);
 
   // External KV block mutation/query
   rpc ReportExternalKvBlocks         (ReportExternalKvBlocksRequest)

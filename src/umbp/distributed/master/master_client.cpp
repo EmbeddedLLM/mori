@@ -378,6 +378,48 @@ grpc::Status MasterClient::BatchLookup(const std::vector<std::string>& keys,
   return grpc::Status::OK;
 }
 
+grpc::Status MasterClient::BatchInspect(
+    const std::vector<std::string>& keys,
+    std::vector<std::optional<RouteGetResult>>* out) {
+  ScopedRpcTimer _rpc_timer(this, "BatchInspect");
+  if (out == nullptr) {
+    return grpc::Status(grpc::StatusCode::INVALID_ARGUMENT, "out is null");
+  }
+  out->clear();
+  ::umbp::BatchLookupRequest req;
+  req.set_node_id(config_.node_id);
+  for (const auto& key : keys) req.add_keys(key);
+
+  ::umbp::BatchRouteGetResponse resp;
+  grpc::ClientContext ctx;
+  auto status = GetStub(stub_.get())->BatchInspect(&ctx, req, &resp);
+  _rpc_timer.SetStatus(status);
+  if (!status.ok()) return status;
+
+  const int n = resp.node_ref_size();
+  if (resp.tier_size() != n || resp.size_size() != n) {
+    return grpc::Status(grpc::StatusCode::INTERNAL,
+                        "BatchInspect: malformed columnar response (array length mismatch)");
+  }
+  out->resize(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    const uint32_t node_ref = resp.node_ref(i);
+    if (node_ref == 0) continue;
+    if (node_ref > static_cast<uint32_t>(resp.nodes_size())) {
+      return grpc::Status(grpc::StatusCode::INTERNAL,
+                          "BatchInspect: node_ref index out of range");
+    }
+    const auto& node = resp.nodes(static_cast<int>(node_ref) - 1);
+    (*out)[static_cast<size_t>(i)] = RouteGetResult{
+        .node_id = node.node_id(),
+        .tier = FromProtoTier(resp.tier(i)),
+        .size = resp.size(i),
+        .peer_address = node.peer_address(),
+    };
+  }
+  return grpc::Status::OK;
+}
+
 namespace {
 // Auto-flush the heartbeat once this many KvEvents accumulate at the peer, so a
 // completed batch of puts becomes visible at the master without the application

@@ -20,7 +20,6 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 import contextlib
-import ctypes
 import os
 import socket
 import subprocess
@@ -147,10 +146,8 @@ def _registered_client(master_address: str, node_id: str, caps=None):
     dist = UMBPDistributedConfig()
     dist.master_config.master_address = master_address
     dist.master_config.node_id = node_id
-    dist.master_config.node_address = "127.0.0.1"
+    dist.master_config.node_address = node_id
     dist.master_config.auto_heartbeat = True
-    dist.peer_service_port = _get_free_port()
-    dist.io_engine.host = "127.0.0.1"
     cfg.distributed = dist
     client = UMBPClient(cfg)
     try:
@@ -373,32 +370,6 @@ def test_umbpclient_report_external_kv_blocks_alias_is_visible(master_address):
         matches = [m for m in query.match_external_kv(hashes) if m.node_id == node_id]
         assert len(matches) == 1
         assert set(matches[0].hashes_by_tier[UMBPTierType.DRAM]) == set(hashes)
-
-
-def test_batch_inspect_reports_servable_placement_without_external_index(
-    master_address,
-):
-    node_id = "inspect-data-node"
-    key = "inspect-servable-key"
-    data = (ctypes.c_ubyte * 256)(*range(256))
-
-    with _registered_client(master_address, node_id) as client:
-        assert client.register_memory(ctypes.addressof(data), len(data))
-        assert client.put_from_ptr(key, ctypes.addressof(data), len(data))
-        client.flush()
-        query = UMBPMasterClient(master_address)
-
-        def placement_is_visible() -> bool:
-            placement = query.batch_inspect([key, "missing-key"])
-            return placement[0] is not None and placement[1] is None
-
-        assert _wait_for_predicate(placement_is_visible)
-        placement = query.batch_inspect([key, "missing-key"])
-        assert placement[0].node_id == node_id
-        assert placement[0].tier == UMBPTierType.DRAM
-        assert placement[0].size == len(data)
-        assert placement[1] is None
-        assert query.match_external_kv([key]) == []
 
 
 def test_umbpclient_master_restart_loses_external_state():

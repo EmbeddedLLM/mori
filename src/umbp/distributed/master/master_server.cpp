@@ -471,45 +471,6 @@ class MasterServer::UMBPMasterServiceImpl final : public ::umbp::UMBPMaster::Ser
     return grpc::Status::OK;
   }
 
-  grpc::Status BatchInspect(grpc::ServerContext* /*ctx*/,
-                            const ::umbp::BatchLookupRequest* request,
-                            ::umbp::BatchRouteGetResponse* response) override {
-    const auto alive = registry_.GetAlivePeerView();
-    std::unordered_map<std::string, uint32_t> node_index;
-    for (const auto& key : request->keys()) {
-      const auto locations = index_.Lookup(key);
-      const Location* selected = nullptr;
-      for (const auto& location : locations) {
-        if (alive.find(location.node_id) == alive.end()) continue;
-        if (selected == nullptr || location.tier < selected->tier ||
-            (location.tier == selected->tier && location.node_id < selected->node_id)) {
-          selected = &location;
-        }
-      }
-      if (selected == nullptr) {
-        response->add_node_ref(0);
-        response->add_tier(::umbp::TIER_UNKNOWN);
-        response->add_size(0);
-        continue;
-      }
-      const auto& peer_address = alive.at(selected->node_id);
-      std::string node_key = selected->node_id;
-      node_key.push_back('\0');
-      node_key.append(peer_address);
-      auto [it, inserted] = node_index.try_emplace(node_key, 0);
-      if (inserted) {
-        auto* node = response->add_nodes();
-        node->set_node_id(selected->node_id);
-        node->set_peer_address(peer_address);
-        it->second = static_cast<uint32_t>(response->nodes_size());
-      }
-      response->add_node_ref(it->second);
-      response->add_tier(static_cast<::umbp::TierType>(selected->tier));
-      response->add_size(selected->size);
-    }
-    return grpc::Status::OK;
-  }
-
   // -------- External KV mutation/query --------
 
   grpc::Status ReportExternalKvBlocks(

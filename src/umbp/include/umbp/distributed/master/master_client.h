@@ -121,10 +121,6 @@ class MasterClient {
   // wants to know "is the key resident?" and is not about to RDMA-read.
   grpc::Status BatchLookup(const std::vector<std::string>& keys, std::vector<bool>* out);
 
-  // Read-only placement inspection. Does not record access or grant leases.
-  grpc::Status BatchInspect(const std::vector<std::string>& keys,
-                            std::vector<std::optional<RouteGetResult>>* out);
-
   // --- Heartbeat (event-driven) ---
   // Bind a PeerDramAllocator whose outbox the heartbeat thread will
   // drain.  Pass nullptr for SSD-only peers (skipped, not registered).

@@ -294,12 +294,6 @@ void RegisterMoriUmbp(py::module_& m) {
                "' matched=" + std::to_string(m.MatchedHashCount()) + ">";
       });
 
-  py::class_<RouteGetResult>(m, "UMBPPlacement")
-      .def_readonly("node_id", &RouteGetResult::node_id)
-      .def_readonly("tier", &RouteGetResult::tier)
-      .def_readonly("size", &RouteGetResult::size)
-      .def_readonly("peer_address", &RouteGetResult::peer_address);
-
   py::class_<MasterClient>(m, "UMBPMasterClient")
       .def(py::init([](const std::string& master_address, const std::string& node_id,
                        const std::string& node_address) {
@@ -364,16 +358,6 @@ void RegisterMoriUmbp(py::module_& m) {
                                        status.error_message());
           },
           py::arg("node_id"), py::arg("tier"), py::call_guard<py::gil_scoped_release>())
-      .def(
-          "batch_inspect",
-          [](MasterClient& self, const std::vector<std::string>& keys) {
-            std::vector<std::optional<RouteGetResult>> placements;
-            auto status = self.BatchInspect(keys, &placements);
-            if (!status.ok())
-              throw std::runtime_error("BatchInspect failed: " + status.error_message());
-            return placements;
-          },
-          py::arg("keys"), py::call_guard<py::gil_scoped_release>())
       .def(
           "match_external_kv",
           [](MasterClient& self, const std::vector<std::string>& hashes, bool count_as_hit) {
